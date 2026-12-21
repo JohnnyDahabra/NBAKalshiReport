@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Courtside Edge — Kalshi NBA Markets & Live Injury Report</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            terminal: {
+              bg: '#070B12',
+              card: '#0D1421',
+              surface: '#111A2B',
+              border: '#1E293B',
+              hover: '#162033',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070B12;
+      color: #E2E8F0;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070B12;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E293B;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Live price tick flash animations */
+    @keyframes flashGreen {
+      0% { background-color: rgba(16, 185, 129, 0.35); color: #6EE7B7; }
+      100% { background-color: transparent; }
+    }
+    @keyframes flashRed {
+      0% { background-color: rgba(244, 63, 94, 0.35); color: #FDA4AF; }
+      100% { background-color: transparent; }
+    }
+    .flash-up {
+      animation: flashGreen 1.2s ease-out;
+    }
+    .flash-down {
+      animation: flashRed 1.2s ease-out;
+    }
+
+    /* Subtle grid background */
+    .bg-grid {
+      background-image: linear-gradient(to right, rgba(30, 41, 59, 0.25) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(30, 41, 59, 0.25) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-grid antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Top Sticky Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/90 bg-[#070B12]/90 backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <!-- Brand & Live Pulse -->
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-emerald-500 shadow-lg shadow-cyan-500/20">
+              <svg class="h-5 w-5 text-slate-950" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3l3-9 4 18 3-9h5" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h1 class="text-lg font-extrabold tracking-tight text-white sm:text-xl">Courtside Edge</h1>
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
+                  <span class="relative flex h-2 w-2">
+                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+                  </span>
+                  LIVE FEED • Dec 21, 2026
+                </span>
+              </div>
+              <p class="text-xs text-slate-400">Kalshi NBA Prediction Markets & Real-Time Injury Terminal</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div class="hidden items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-1.5 text-xs text-slate-400 sm:flex">
+            <span>Updated:</span>
+            <span id="lastUpdated" class="font-mono font-medium text-slate-200">--:--:--</span>
+          </div>
+
+          <button id="toggleSimBtn" type="button"
+            class="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 active:scale-[0.98]">
+            <span id="simDot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            <span id="simText">Live Simulation: ON</span>
+          </button>
+
+          <button id="manualRefreshBtn" type="button" title="Force market tick"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-slate-700 active:scale-[0.98]">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden sm:inline">Refresh</span>
+          </button>
+
+          <button id="openApiModalBtn" type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20 active:scale-[0.98]">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+            API Connection
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+
+    <!-- Summary KPI Ticker Cards -->
+    <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-2xl border border-slate-800 bg-[#0D1421] p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Games Today</span>
+          <span class="rounded-md bg-cyan-500/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-400">Dec 21</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="font-mono text-2xl font-bold text-white">10</span>
+          <span class="text-xs text-slate-400">matchups (20 teams)</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-500">4:00 PM – 7:30 PM PST tip-offs</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-[#0D1421] p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Active Injuries</span>
+          <span class="rounded-md bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-400">30 Teams</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiTotalInjuries" class="font-mono text-2xl font-bold text-white">--</span>
+          <span class="text-xs text-slate-400">listed players</span>
+        </div>
+        <p id="kpiInjuryBreakdown" class="mt-1 text-xs text-slate-500">-- Out • -- GTD/Q • -- DTD</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-[#0D1421] p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Biggest Mover (24h)</span>
+          <span id="kpiMoverBadge" class="rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">--</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiMoverTeam" class="truncate text-lg font-bold text-white">--</span>
+        </div>
+        <p id="kpiMoverMarket" class="mt-1 truncate text-xs text-slate-500">--</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-[#0D1421] p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Clean Reports</span>
+          <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">Healthy</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiCleanTeams" class="font-mono text-2xl font-bold text-emerald-400">--</span>
+          <span class="text-xs text-slate-400">teams (0 listed)</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-500">Miami Heat • Utah Jazz</p>
+      </div>
+    </section>
+
+    <!-- Primary View Toggle Tabs -->
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+      <button id="viewTodayBtn" type="button"
+        class="view-tab inline-flex items-center gap-2 rounded-xl border border-cyan-500/50 bg-cyan-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm shadow-cyan-500/20 transition">
+        <span>Today's Games</span>
+        <span class="rounded-md bg-slate-950/20 px-1.5 py-0.5 font-mono text-[11px]">10</span>
+      </button>
+      <button id="viewAllBtn" type="button"
+        class="view-tab inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0D1421] px-4 py-2.5 text-xs font-bold text-slate-300 transition hover:border-slate-700 hover:text-white">
+        <span>All Teams</span>
+        <span class="rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-slate-400">30</span>
+      </button>
+    </div>
+
+    <!-- Search & Filter Toolbar -->
+    <section class="mb-6 rounded-2xl border border-slate-800 bg-[#0D1421]/90 p-4 backdrop-blur-sm">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <!-- Search Input -->
+        <div class="relative w-full lg:max-w-sm">
+          <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input id="searchInput" type="text" placeholder="Search team or player (e.g. Curry, Celtics, ACL)..."
+            class="w-full rounded-xl border border-slate-700/80 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none transition focus:border-cyan-500/70 focus:ring-2 focus:ring-cyan-500/20" />
+        </div>
+
+        <!-- Conference Tabs & Sort -->
+        <div class="flex flex-wrap items-center gap-3">
+          <div id="confTabsWrap" class="hidden inline-flex rounded-xl border border-slate-800 bg-slate-900/80 p-1" role="tablist">
+            <button data-conf="All" class="conf-tab rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition">All</button>
+            <button data-conf="Eastern" class="conf-tab rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 transition hover:text-white">Eastern</button>
+            <button data-conf="Western" class="conf-tab rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 transition hover:text-white">Western</button>
+          </div>
+
+          <select id="sortSelect"
+            class="rounded-xl border border-slate-700/80 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200 outline-none transition focus:border-cyan-500">
+            <option value="time">Sort: Tip-Off Time</option>
+            <option value="move">Sort: Biggest Market Move</option>
+            <option value="injuries">Sort: Most Injuries</option>
+            <option value="alpha">Sort: Alphabetical (A–Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Status Filter Pills -->
+      <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
+        <span class="mr-1 text-xs font-medium text-slate-500">Status:</span>
+        <button data-status="All" class="status-pill rounded-full border border-cyan-500/50 bg-cyan-500/15 px-3 py-1 text-xs font-semibold text-cyan-300 transition">All</button>
+        <button data-status="Out" class="status-pill rounded-full border border-slate-700 bg-slate-800/60 px-3 py-1 text-xs font-semibold text-slate-400 transition hover:border-rose-500/40 hover:text-rose-300">Out / Season</button>
+        <button data-status="GTD" class="status-pill rounded-full border border-slate-700 bg-slate-800/60 px-3 py-1 text-xs font-semibold text-slate-400 transition hover:border-amber-500/40 hover:text-amber-300">GTD / Questionable</button>
+        <button data-status="DTD" class="status-pill rounded-full border border-slate-700 bg-slate-800/60 px-3 py-1 text-xs font-semibold text-slate-400 transition hover:border-sky-500/40 hover:text-sky-300">Day-to-Day / Probable</button>
+        <span id="resultsCount" class="ml-auto text-xs font-medium text-slate-500">Showing 30 teams</span>
+      </div>
+    </section>
+
+    <!-- Main Paired Dashboard Grid -->
+    <section id="dashboardGrid" class="space-y-4">
+      <!-- Dynamically populated team cards -->
+    </section>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden rounded-2xl border border-dashed border-slate-700 bg-[#0D1421] py-16 text-center">
+      <p class="text-base font-semibold text-slate-300">No matching teams or players found.</p>
+      <p class="mt-1 text-sm text-slate-500">Try clearing your search or adjusting the conference/status filters.</p>
+      <button id="resetFiltersBtn" type="button"
+        class="mt-4 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-4 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20">
+        Reset All Filters
+      </button>
+    </div>
+
+    <footer class="mt-10 border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
+      <p>Courtside Edge • Pre-populated with NBA Injury Report for <strong class="text-slate-300">Monday, December 21, 2026</strong>.</p>
+      <p class="mt-1">Kalshi market prices & volumes are simulated for demo purposes. Click <strong class="text-cyan-400">API Connection</strong> in the header to connect to live Kalshi REST endpoints.</p>
+    </footer>
+  </main>
+
+  <!-- API Connection Modal -->
+  <div id="apiModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="relative w-full max-w-2xl rounded-2xl border border-slate-700 bg-[#0D1421] p-6 shadow-2xl">
+      <button id="closeApiModalBtn" type="button"
+        class="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white">
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-white">Connect Live Kalshi REST API</h2>
+          <p class="text-xs text-slate-400">Upgrade from Live Simulation to real exchange market data</p>
+        </div>
+      </div>
+
+      <div class="mt-5 space-y-4 text-sm text-slate-300">
+        <p>
+          Kalshi exposes an unauthenticated public market-data endpoint you can poll for NBA event contracts:
+        </p>
+        <div class="rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-cyan-300 break-all">
+          GET https://external-api.kalshi.com/trade-api/v2/markets?status=open&amp;series_ticker=KXNBA
+        </div>
+
+        <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+          <strong>CORS Proxy Note:</strong> Browsers block direct cross-origin requests to <code class="font-mono">external-api.kalshi.com</code> from static HTML files. Route the request through a lightweight backend proxy (e.g., Cloudflare Worker, Vercel Edge Function, or Node/Express <code class="font-mono">/api/kalshi</code> endpoint).
+        </div>
+
+        <div>
+          <div class="mb-1.5 flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sample Fetch Snippet</span>
+            <button id="copySnippetBtn" type="button"
+              class="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700">
+              Copy Code
+            </button>
+          </div>
+          <pre id="apiSnippet" class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-300">async function fetchLiveKalshiNBA() {
+  // Replace with your own proxy URL to avoid browser CORS errors
+  const url = 'https://your-proxy.example.com/kalshi?status=open&limit=50';
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Kalshi API error: ${res.status}`);
+  const data = await res.json();
+
+  return (data.markets || []).map(m => ({
+    ticker: m.ticker,
+    title: m.title,
+    yesPrice: m.yes_bid,       // in cents (0-99)
+    noPrice: 100 - m.yes_bid,
+    volume: m.volume
+  }));
+}</pre>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end">
+        <button id="doneApiModalBtn" type="button"
+          class="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-cyan-400">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Script -->
+  <script>
+    // Pre-populated NBA injury report for Monday, December 21, 2026 + paired Kalshi prediction markets
+    const nbaTeamsData = [
+      {
+        id: 'ATL', name: 'Atlanta Hawks', conf: 'Eastern', color: '#E03A3E',
+        injuries: [
+          { player: 'Aaron Wiggins', reason: 'Achilles', status: 'Out (at least Jan 10)', cat: 'Out' },
+          { player: 'CJ McCollum', reason: 'Calf', status: 'Out (at least Dec 26)', cat: 'Out' },
+          { player: 'Jalen Johnson', reason: 'Ankle', status: 'Out (at least Dec 26)', cat: 'Out' },
+          { player: 'Mouhamed Gueye', reason: 'Foot', status: 'Out (at least Jan 7)', cat: 'Out' },
+          { player: 'Asa Newell', reason: 'Toe', status: 'Out (at least Mar 17)', cat: 'Out' },
+          { player: 'Henri Veesaar', reason: 'Knee (torn ACL)', status: 'Out for season', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-ATL-DEC21', question: 'Will Atlanta Hawks win today?', yes: 31, delta: -6.4, volume: 184200 }
+      },
+      {
+        id: 'BOS', name: 'Boston Celtics', conf: 'Eastern', color: '#007A33',
+        injuries: [
+          { player: 'Neemias Queta', reason: 'Knee', status: 'Game-Time Decision', cat: 'GTD' }
+        ],
+        market: { ticker: 'KXNBA-BOS-DEC21', question: 'Will Boston Celtics win today?', yes: 74, delta: 2.8, volume: 412500 }
+      },
+      {
+        id: 'BKN', name: 'Brooklyn Nets', conf: 'Eastern', color: '#64748B',
+        injuries: [
+          { player: "Day'Ron Sharpe", reason: 'Hip', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Trey Murphy III', reason: 'Rest', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Moses Brown Jr.', reason: 'Rest', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Egor Demin', reason: 'Hip', status: 'Game-Time Decision', cat: 'GTD' },
+          { player: 'Nolan Traoré', reason: 'Hamstring', status: 'Out (at least Jan 27)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-BKN-DEC21', question: 'Will Brooklyn Nets win today?', yes: 28, delta: -3.9, volume: 129400 }
+      },
+      {
+        id: 'CHA', name: 'Charlotte Hornets', conf: 'Eastern', color: '#00788C',
+        injuries: [
+          { player: 'Kon Knueppel', reason: 'Hamstring', status: 'Out (at least Dec 29)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-CHA-PLYF', question: 'Charlotte Hornets to make playoffs?', yes: 44, delta: -1.5, volume: 96300 }
+      },
+      {
+        id: 'CHI', name: 'Chicago Bulls', conf: 'Eastern', color: '#CE1141',
+        injuries: [
+          { player: 'Jalen Smith', reason: 'Calf', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Caleb Wilson', reason: 'Hand', status: 'Out (at least Jan 2)', cat: 'Out' },
+          { player: 'Noa Essengue', reason: 'Neck', status: 'Day-to-Day (Questionable)', cat: 'GTD' },
+          { player: 'Nic Claxton', reason: 'Adductor', status: 'Day-to-Day (Probable)', cat: 'DTD' }
+        ],
+        market: { ticker: 'KXNBA-CHI-DEC21', question: 'Will Chicago Bulls win today?', yes: 46, delta: 1.9, volume: 158900 }
+      },
+      {
+        id: 'CLE', name: 'Cleveland Cavaliers', conf: 'Eastern', color: '#860038',
+        injuries: [
+          { player: 'Peyton Watson', reason: 'Back', status: 'Game-Time Decision', cat: 'GTD' },
+          { player: "Nae'Qwan Tomlin", reason: 'Back', status: 'Out (at least Jan 6)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-CLE-EAST', question: 'Cleveland Cavaliers to win East?', yes: 62, delta: 3.1, volume: 274600 }
+      },
+      {
+        id: 'DET', name: 'Detroit Pistons', conf: 'Eastern', color: '#1D42BA',
+        injuries: [
+          { player: 'Jalen Duren', reason: 'Hamstring', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Cade Cunningham', reason: 'Knee', status: 'Out (at least Dec 27)', cat: 'Out' },
+          { player: 'Taurean Prince', reason: 'Knee', status: 'Out (at least Dec 27)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-DET-DEC21', question: 'Will Detroit Pistons win today?', yes: 33, delta: -7.8, volume: 205100 }
+      },
+      {
+        id: 'IND', name: 'Indiana Pacers', conf: 'Eastern', color: '#FDBB30',
+        injuries: [
+          { player: 'Braden Smith', reason: 'Illness', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'T.J. McConnell', reason: 'Hamstring', status: 'Game-Time Decision', cat: 'GTD' },
+          { player: 'Johnny Furphy', reason: 'Knee', status: 'Game-Time Decision', cat: 'GTD' },
+          { player: 'Tyrese Haliburton', reason: 'Hamstring', status: 'Out (at least Jan 9)', cat: 'Out' },
+          { player: 'Ben Sheppard', reason: 'Knee', status: 'Out (at least Jan 2)', cat: 'Out' },
+          { player: 'Quenton Jackson', reason: 'Foot', status: 'Out (at least Mar 2)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-IND-DEC21', question: 'Will Indiana Pacers win today?', yes: 39, delta: -5.1, volume: 191800 }
+      },
+      {
+        id: 'MIA', name: 'Miami Heat', conf: 'Eastern', color: '#98002E',
+        injuries: [],
+        market: { ticker: 'KXNBA-MIA-DEC21', question: 'Will Miami Heat win today?', yes: 61, delta: 4.5, volume: 238400 }
+      },
+      {
+        id: 'MIL', name: 'Milwaukee Bucks', conf: 'Eastern', color: '#00471B',
+        injuries: [
+          { player: 'Tyler Herro', reason: 'Back (lumbar spasm)', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Caris LeVert', reason: 'Knee (patellar)', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Jaime Jaquez Jr.', reason: 'Ankle', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Kyle Kuzma', reason: 'Adductor', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Nate Ament', reason: 'Back (lumbar)', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Myles Turner', reason: 'Knee (MCL sprain)', status: 'Out (at least Jan 15)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-MIL-DEC21', question: 'Will Milwaukee Bucks win today?', yes: 52, delta: -2.7, volume: 289700 }
+      },
+      {
+        id: 'NYK', name: 'New York Knicks', conf: 'Eastern', color: '#F58426',
+        injuries: [
+          { player: 'Jalen Brunson', reason: 'Left wrist soreness', status: 'Out', cat: 'Out' },
+          { player: 'Miles McBride', reason: 'Athletic pubalgia', status: 'Out', cat: 'Out' },
+          { player: 'Landry Shamet', reason: 'Calf', status: 'Out', cat: 'Out' },
+          { player: 'Jordan Clarkson', reason: 'Foot (plantar fasciitis)', status: 'Out', cat: 'Out' },
+          { player: 'Mohamed Diawara', reason: 'Calf', status: 'Out', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-NYK-DEC21', question: 'Will New York Knicks win today?', yes: 41, delta: -8.2, volume: 367200 }
+      },
+      {
+        id: 'ORL', name: 'Orlando Magic', conf: 'Eastern', color: '#0077C0',
+        injuries: [
+          { player: 'Franz Wagner', reason: 'Ankle', status: 'Out (at least Dec 27)', cat: 'Out' },
+          { player: 'Paolo Banchero', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Goga Bitadze', reason: 'Shoulder', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Jonathan Isaac', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Noah Penda', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Izaiyah Nelson', reason: 'Listed Out', status: 'Out', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-ORL-DEC21', question: 'Will Orlando Magic win today?', yes: 26, delta: -9.5, volume: 214900 }
+      },
+      {
+        id: 'PHI', name: 'Philadelphia 76ers', conf: 'Eastern', color: '#006BB6',
+        injuries: [
+          { player: 'Joel Embiid', reason: 'Ankle', status: 'Out (at least Jan 1)', cat: 'Out' },
+          { player: 'Dominick Barlow', reason: 'Illness', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Rayan Rupert', reason: 'Personal reasons', status: 'Out', cat: 'Out' },
+          { player: 'Ariel Hukporti', reason: 'Achilles', status: 'Out', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-PHI-DEC21', question: 'Will Philadelphia 76ers win today?', yes: 43, delta: -4.6, volume: 261000 }
+      },
+      {
+        id: 'TOR', name: 'Toronto Raptors', conf: 'Eastern', color: '#CE1141',
+        injuries: [
+          { player: 'Jakob Poeltl', reason: 'Oblique', status: 'Questionable / Day-to-Day', cat: 'GTD' }
+        ],
+        market: { ticker: 'KXNBA-TOR-DEC21', question: 'Will Toronto Raptors win today?', yes: 49, delta: 0.8, volume: 112400 }
+      },
+      {
+        id: 'WAS', name: 'Washington Wizards', conf: 'Eastern', color: '#002B5C',
+        injuries: [
+          { player: 'Anthony Davis', reason: 'Back', status: 'Questionable', cat: 'GTD' },
+          { player: 'Tre Johnson', reason: 'Knee', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Tristan Vukcevic', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Justin Champagnie', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Jamir Watkins', reason: 'Listed Out', status: 'Out', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-WAS-DEC21', question: 'Will Washington Wizards win today?', yes: 22, delta: -3.2, volume: 88500 }
+      },
+      {
+        id: 'DAL', name: 'Dallas Mavericks', conf: 'Western', color: '#00538C',
+        injuries: [
+          { player: 'Kyrie Irving', reason: 'Knee', status: 'Out (at least Dec 26)', cat: 'Out' },
+          { player: 'Dereck Lively II', reason: 'Foot', status: 'Out (at least Dec 26)', cat: 'Out' },
+          { player: 'P.J. Washington', reason: 'Finger', status: 'Out (at least Dec 26)', cat: 'Out' },
+          { player: 'Sergio de Larrea', reason: 'Knee', status: 'Game-Time Decision', cat: 'GTD' },
+          { player: 'Jett Howard', reason: 'Knee', status: 'Game-Time Decision', cat: 'GTD' },
+          { player: 'Tarik Biberovic', reason: 'Heel', status: 'Game-Time Decision', cat: 'GTD' }
+        ],
+        market: { ticker: 'KXNBA-DAL-DEC21', question: 'Will Dallas Mavericks win today?', yes: 37, delta: -5.4, volume: 298300 }
+      },
+      {
+        id: 'DEN', name: 'Denver Nuggets', conf: 'Western', color: '#0E2240',
+        injuries: [
+          { player: 'Trevon Brazile', reason: 'Thumb', status: 'Out (at least Dec 23)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-DEN-DEC21', question: 'Will Denver Nuggets win today?', yes: 71, delta: 3.6, volume: 354100 }
+      },
+      {
+        id: 'GSW', name: 'Golden State Warriors', conf: 'Western', color: '#1D428A',
+        injuries: [
+          { player: 'Draymond Green', reason: 'Abdomen', status: 'Game-Time Decision', cat: 'GTD' },
+          { player: "De'Anthony Melton", reason: 'Knee', status: 'Game-Time Decision', cat: 'GTD' },
+          { player: 'Stephen Curry', reason: 'Elbow', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Gui Santos', reason: 'Pelvis', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Jimmy Butler', reason: 'Knee (torn ACL)', status: 'Out (at least Jan 15)', cat: 'Out' },
+          { player: 'Moses Moody', reason: 'Knee (patellar tendon)', status: 'Out (at least Jan 15)', cat: 'Out' },
+          { player: 'Kristaps Porzingis', reason: 'Illness', status: 'Out (at least Jan 2)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-GSW-DEC21', question: 'Will Golden State Warriors win today?', yes: 48, delta: -6.9, volume: 446800 }
+      },
+      {
+        id: 'HOU', name: 'Houston Rockets', conf: 'Western', color: '#CE1141',
+        injuries: [
+          { player: 'Steven Adams', reason: 'Back', status: 'Game-Time Decision', cat: 'GTD' },
+          { player: 'Jabari Smith Jr.', reason: 'Ankle', status: 'Game-Time Decision', cat: 'GTD' }
+        ],
+        market: { ticker: 'KXNBA-HOU-DEC21', question: 'Will Houston Rockets win today?', yes: 58, delta: 1.4, volume: 193600 }
+      },
+      {
+        id: 'LAC', name: 'L.A. Clippers', conf: 'Western', color: '#C8102E',
+        injuries: [
+          { player: 'Isaiah Jackson', reason: 'Illness', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Darius Garland', reason: 'Rest', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Bradley Beal', reason: 'Knee', status: 'Out (at least Dec 31)', cat: 'Out' },
+          { player: 'Jordan Miller', reason: 'Shoulder', status: 'Out (at least Mar 2)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-LAC-DEC21', question: 'Will L.A. Clippers win today?', yes: 42, delta: -3.5, volume: 175200 }
+      },
+      {
+        id: 'LAL', name: 'L.A. Lakers', conf: 'Western', color: '#552583',
+        injuries: [
+          { player: 'Adou Thiero', reason: 'Face (orbital contusion)', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Matisse Thybulle', reason: 'Listed Day-to-Day', status: 'Day-to-Day', cat: 'DTD' }
+        ],
+        market: { ticker: 'KXNBA-LAL-DEC21', question: 'Will L.A. Lakers win today?', yes: 65, delta: 5.2, volume: 512000 }
+      },
+      {
+        id: 'MEM', name: 'Memphis Grizzlies', conf: 'Western', color: '#5D76A9',
+        injuries: [
+          { player: 'Isaiah Stewart', reason: 'Knee', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Quinten Post', reason: 'Ankle', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Cameron Boozer', reason: 'Ankle', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Karim Lopez', reason: 'Hamstring', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Ty Jerome', reason: 'Hamstring', status: 'Out (at least Jan 8)', cat: 'Out' },
+          { player: 'GG Jackson', reason: 'Foot', status: 'Out (at least Feb 26)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-MEM-DEC21', question: 'Will Memphis Grizzlies win today?', yes: 45, delta: -2.1, volume: 147800 }
+      },
+      {
+        id: 'MIN', name: 'Minnesota Timberwolves', conf: 'Western', color: '#236192',
+        injuries: [
+          { player: 'Anthony Edwards', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Donte DiVincenzo', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Terrence Shannon Jr.', reason: 'Listed Day-to-Day', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Bones Hyland', reason: 'Listed Day-to-Day', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Joan Beringer', reason: 'Listed Out', status: 'Out', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-MIN-DEC21', question: 'Will Minnesota Timberwolves win today?', yes: 36, delta: -7.1, volume: 229400 }
+      },
+      {
+        id: 'NOP', name: 'New Orleans Pelicans', conf: 'Western', color: '#0C2340',
+        injuries: [
+          { player: 'Michael Porter Jr.', reason: 'Illness', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Trendon Watford', reason: 'Ankle', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Bennedict Mathurin', reason: 'Foot (plantar fasciitis)', status: 'Out (at least Dec 23)', cat: 'Out' },
+          { player: 'Karlo Matkovic', reason: 'Achilles', status: 'Out (at least Dec 23)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-NOP-DEC21', question: 'Will New Orleans Pelicans win today?', yes: 44, delta: -1.8, volume: 134900 }
+      },
+      {
+        id: 'OKC', name: 'Oklahoma City Thunder', conf: 'Western', color: '#007AC1',
+        injuries: [
+          { player: 'Ajay Mitchell', reason: 'Knee (torn ACL & MCL)', status: 'Out for season', cat: 'Out' },
+          { player: 'Jaylin Williams', reason: 'Back spasms', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Alex Caruso', reason: 'Ankle', status: 'Out', cat: 'Out' },
+          { player: 'Chet Holmgren', reason: 'Knee (patellar tendinitis)', status: 'Out (at least Jan 10)', cat: 'Out' },
+          { player: 'Jalen Williams', reason: 'Ankle', status: 'Out', cat: 'Out' },
+          { player: 'Cason Wallace', reason: 'Shoulder', status: 'Out', cat: 'Out' },
+          { player: 'Thomas Sorber', reason: 'Knee surgery', status: 'Out (at least Feb 5)', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-OKC-WEST', question: 'Oklahoma City Thunder to win West?', yes: 57, delta: -4.8, volume: 392600 }
+      },
+      {
+        id: 'PHX', name: 'Phoenix Suns', conf: 'Western', color: '#E56020',
+        injuries: [
+          { player: 'Dillon Brooks', reason: 'Listed Day-to-Day', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Mark Williams', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Collin Gillespie', reason: 'Listed Day-to-Day', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Koa Peat', reason: 'Listed Day-to-Day', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Luke Kennard', reason: 'Thoracic strain', status: 'Questionable', cat: 'GTD' }
+        ],
+        market: { ticker: 'KXNBA-PHX-DEC21', question: 'Will Phoenix Suns win today?', yes: 54, delta: 2.2, volume: 210300 }
+      },
+      {
+        id: 'POR', name: 'Portland Trail Blazers', conf: 'Western', color: '#E03A3E',
+        injuries: [
+          { player: 'Jrue Holiday', reason: 'Listed Day-to-Day', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Shaedon Sharpe', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Damian Lillard', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Vít Krejčí', reason: 'Listed Out', status: 'Out', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-POR-DEC21', question: 'Will Portland Trail Blazers win today?', yes: 29, delta: -4.1, volume: 118500 }
+      },
+      {
+        id: 'SAC', name: 'Sacramento Kings', conf: 'Western', color: '#5A2D81',
+        injuries: [
+          { player: 'Keegan Murray', reason: 'Listed Day-to-Day', status: 'Day-to-Day', cat: 'DTD' },
+          { player: 'Ben Simmons', reason: 'Listed Out', status: 'Out', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-SAC-DEC21', question: 'Will Sacramento Kings win today?', yes: 51, delta: 1.7, volume: 142100 }
+      },
+      {
+        id: 'SAS', name: 'San Antonio Spurs', conf: 'Western', color: '#94A3B8',
+        injuries: [
+          { player: "De'Aaron Fox", reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Keldon Johnson', reason: 'Listed Out', status: 'Out', cat: 'Out' },
+          { player: 'Jayden Quaintance', reason: 'Listed Out', status: 'Out', cat: 'Out' }
+        ],
+        market: { ticker: 'KXNBA-SAS-DEC21', question: 'Will San Antonio Spurs win today?', yes: 47, delta: -2.9, volume: 186400 }
+      },
+      {
+        id: 'UTA', name: 'Utah Jazz', conf: 'Western', color: '#002B5C',
+        injuries: [],
+        market: { ticker: 'KXNBA-UTA-PLYF', question: 'Utah Jazz to make playoffs?', yes: 34, delta: 1.2, volume: 81500 }
+      }
+    ];
+
+    // Initialize sparkline price history for each team's market
+    nbaTeamsData.forEach(t => {
+      const base = t.market.yes;
+      t.market.history = Array.from({ length: 12 }, (_, i) => {
+        if (i === 11) return base;
+        const drift = Math.round((Math.random() - 0.5) * 8);
+        return Math.max(5, Math.min(95, base + drift));
+      });
+    });
+
+    // Today's 10 NBA matchups for Monday, December 21, 2026
+    const todaysMatchups = [
+      { away: 'SAC', home: 'ORL', time: '4:00 PM PST (7:00 PM ET)', order: 1 },
+      { away: 'NYK', home: 'CLE', time: '4:00 PM PST (7:00 PM ET)', order: 2 },
+      { away: 'PHI', home: 'CHA', time: '4:00 PM PST (7:00 PM ET)', order: 3 },
+      { away: 'CHI', home: 'MIA', time: '4:30 PM PST (7:30 PM ET)', order: 4 },
+      { away: 'POR', home: 'BKN', time: '4:30 PM PST (7:30 PM ET)', order: 5 },
+      { away: 'MIL', home: 'SAS', time: '5:00 PM PST (8:00 PM ET)', order: 6 },
+      { away: 'MEM', home: 'NOP', time: '5:00 PM PST (8:00 PM ET)', order: 7 },
+      { away: 'PHX', home: 'MIN', time: '5:00 PM PST (8:00 PM ET)', order: 8 },
+      { away: 'IND', home: 'LAL', time: '7:00 PM PST (10:00 PM ET)', order: 9 },
+      { away: 'DEN', home: 'LAC', time: '7:30 PM PST (10:30 PM ET)', order: 10 }
+    ];
+
+    // Map each team playing today to its opponent and tip-off time
+    const gameInfoByTeam = {};
+    todaysMatchups.forEach(g => {
+      gameInfoByTeam[g.away] = { label: `@ ${g.home}`, time: g.time, order: g.order };
+      gameInfoByTeam[g.home] = { label: `vs ${g.away}`, time: g.time, order: g.order };
+    });
+
+    // Application state
+    const state = {
+      view: 'today', // 'today' | 'all'
+      search: '',
+      conf: 'All',
+      status: 'All',
+      sort: 'time',
+      simActive: true,
+      simTimer: null
+    };
+
+    // Helpers
+    function formatVol(num) {
+      if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(2)}M`;
+      if (num >= 1_000) return `$${Math.round(num / 1_000)}K`;
+      return `$${num}`;
+    }
+
+    function updateTimestamp() {
+      const now = new Date();
+      document.getElementById('lastUpdated').textContent = now.toLocaleTimeString('en-US', {
+        hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    function getStatusBadgeClasses(cat) {
+      if (cat === 'Out') {
+        return 'border-rose-500/40 bg-rose-500/15 text-rose-300';
+      }
+      if (cat === 'GTD') {
+        return 'border-amber-500/40 bg-amber-500/15 text-amber-300';
+      }
+      return 'border-sky-500/40 bg-sky-500/15 text-sky-300';
+    }
+
+    function buildSparklineSVG(history, isPositive) {
+      const w = 130;
+      const h = 36;
+      const min = Math.min(...history) - 3;
+      const max = Math.max(...history) + 3;
+      const range = max - min || 1;
+      const points = history.map((v, i) => {
+        const x = (i / (history.length - 1)) * w;
+        const y = h - ((v - min) / range) * h;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+
+      const stroke = isPositive ? '#10B981' : '#F43F5E';
+      const fillId = isPositive ? 'gradUp' : 'gradDown';
+      const areaPoints = `0,${h} ${points} ${w},${h}`;
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="h-9 w-full max-w-[140px] overflow-visible" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${stroke}" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="${stroke}" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          <polygon points="${areaPoints}" fill="url(#${fillId})" />
+          <polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${points}" />
+        </svg>
+      `;
+    }
+
+    // Update KPI cards at top
+    function updateKPIs() {
+      let total = 0, outCount = 0, gtdCount = 0, dtdCount = 0;
+      let totalVol = 0, cleanTeams = 0;
+      let biggestMover = nbaTeamsData[0];
+
+      nbaTeamsData.forEach(t => {
+        if (t.injuries.length === 0) cleanTeams++;
+        t.injuries.forEach(inj => {
+          total++;
+          if (inj.cat === 'Out') outCount++;
+          else if (inj.cat === 'GTD') gtdCount++;
+          else dtdCount++;
+        });
+        totalVol += t.market.volume;
+        if (Math.abs(t.market.delta) > Math.abs(biggestMover.market.delta)) {
+          biggestMover = t;
+        }
+      });
+
+      document.getElementById('kpiTotalInjuries').textContent = total;
+      document.getElementById('kpiInjuryBreakdown').textContent = `${outCount} Out • ${gtdCount} GTD/Q • ${dtdCount} DTD`;
+      document.getElementById('kpiCleanTeams').textContent = cleanTeams;
+
+      const sign = biggestMover.market.delta >= 0 ? '+' : '';
+      const badge = document.getElementById('kpiMoverBadge');
+      badge.textContent = `${sign}${biggestMover.market.delta.toFixed(1)}¢`;
+      badge.className = biggestMover.market.delta >= 0
+        ? 'rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400'
+        : 'rounded-md bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-400';
+      document.getElementById('kpiMoverTeam').textContent = biggestMover.name;
+      document.getElementById('kpiMoverMarket').textContent = `${biggestMover.market.yes}¢ YES • ${biggestMover.market.ticker}`;
+    }
+
+    // Filter & sort logic
+    function getFilteredTeams() {
+      const q = state.search.trim().toLowerCase();
+
+      const filtered = nbaTeamsData.filter(team => {
+        if (state.view === 'today' && !gameInfoByTeam[team.id]) return false;
+        if (state.view === 'all' && state.conf !== 'All' && team.conf !== state.conf) return false;
+
+        if (state.status !== 'All') {
+          const hasMatchingStatus = team.injuries.some(i => i.cat === state.status);
+          if (!hasMatchingStatus) return false;
+        }
+
+        if (q) {
+          const inTeam = team.name.toLowerCase().includes(q) || team.id.toLowerCase().includes(q);
+          const inInjuries = team.injuries.some(i =>
+            i.player.toLowerCase().includes(q) ||
+            i.reason.toLowerCase().includes(q) ||
+            i.status.toLowerCase().includes(q)
+          );
+          if (!inTeam && !inInjuries) return false;
+        }
+
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (state.sort === 'time') {
+          const oa = gameInfoByTeam[a.id]?.order ?? 99;
+          const ob = gameInfoByTeam[b.id]?.order ?? 99;
+          if (oa !== ob) return oa - ob;
+          return a.name.localeCompare(b.name);
+        }
+        if (state.sort === 'move') return Math.abs(b.market.delta) - Math.abs(a.market.delta);
+        if (state.sort === 'injuries') return b.injuries.length - a.injuries.length;
+        return a.name.localeCompare(b.name);
+      });
+
+      return filtered;
+    }
+
+    // Render cards
+    function renderDashboard() {
+      const grid = document.getElementById('dashboardGrid');
+      const emptyState = document.getElementById('emptyState');
+
+      // Reusable helper for compact team column inside a head-to-head matchup card
+      function renderTeamHalf(team, roleLabel) {
+        const m = team.market;
+        const noPrice = 100 - m.yes;
+        const isPos = m.delta >= 0;
+        const deltaSign = isPos ? '+' : '';
+        const flashClass = m.lastTick === 'up' ? 'flash-up' : (m.lastTick === 'down' ? 'flash-down' : '');
+
+        const injuriesHtml = team.injuries.length === 0
+          ? `<div class="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2.5 text-xs font-medium text-emerald-400">
+               <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+               </svg>
+               No players listed on current report.
+             </div>`
+          : `<div class="divide-y divide-slate-800/70">
+               ${team.injuries.map(inj => `
+                 <div class="flex flex-wrap items-center justify-between gap-1.5 py-1.5 first:pt-0 last:pb-0">
+                   <div class="min-w-0">
+                     <span class="text-xs font-semibold text-slate-100">${inj.player}</span>
+                     <span class="ml-1.5 text-[11px] text-slate-400">${inj.reason}</span>
+                   </div>
+                   <span class="inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${getStatusBadgeClasses(inj.cat)}">
+                     ${inj.status}
+                   </span>
+                 </div>
+               `).join('')}
+             </div>`;
+
+        return `
+          <div class="flex flex-col justify-between p-4 sm:p-5">
+            <div>
+              <div class="mb-3 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold text-white shadow-inner" style="background-color: ${team.color}">
+                    ${team.id}
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="text-sm font-bold text-white sm:text-base">${team.name}</h3>
+                      <span class="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-400">${roleLabel}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400">${team.injuries.length} Listed • ${team.conf}</div>
+                  </div>
+                </div>
+                <span class="shrink-0 rounded-md px-2 py-0.5 font-mono text-[11px] font-bold ${isPos ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">
+                  ${deltaSign}${m.delta.toFixed(1)}¢
+                </span>
+              </div>
+
+              <!-- Compact YES / NO + Prob Bar -->
+              <div class="mb-3 rounded-xl border border-slate-800/80 bg-[#0A101B] p-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <div class="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 transition ${flashClass}">
+                      <span class="text-[9px] font-semibold uppercase text-emerald-400">YES</span>
+                      <span class="font-mono text-xs font-bold text-emerald-300">${m.yes}¢</span>
+                    </div>
+                    <div class="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 transition">
+                      <span class="text-[9px] font-semibold uppercase text-rose-400">NO</span>
+                      <span class="font-mono text-xs font-bold text-rose-300">${noPrice}¢</span>
+                    </div>
+                  </div>
+                  <span class="font-mono text-[10px] text-slate-400">${m.ticker} • ${formatVol(m.volume)}</span>
+                </div>
+                <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-rose-500/30">
+                  <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500" style="width: ${m.yes}%"></div>
+                </div>
+                <div class="mt-2 flex items-center justify-between">
+                  <span class="text-[10px] text-slate-500">Implied Prob: <strong class="font-mono text-slate-300">${m.yes}%</strong></span>
+                  <div class="w-24">${buildSparklineSVG(m.history, isPos)}</div>
+                </div>
+              </div>
+
+              <!-- Injury List -->
+              ${injuriesHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      // TODAY'S GAMES VIEW: Side-by-side head-to-head matchup cards
+      if (state.view === 'today') {
+        const q = state.search.trim().toLowerCase();
+        const matchups = todaysMatchups
+          .map(g => ({
+            ...g,
+            awayTeam: nbaTeamsData.find(t => t.id === g.away),
+            homeTeam: nbaTeamsData.find(t => t.id === g.home)
+          }))
+          .filter(g => {
+            if (!g.awayTeam || !g.homeTeam) return false;
+            const both = [g.awayTeam, g.homeTeam];
+            if (state.status !== 'All' && !both.some(t => t.injuries.some(i => i.cat === state.status))) return false;
+            if (q) {
+              const hit = both.some(t =>
+                t.name.toLowerCase().includes(q) ||
+                t.id.toLowerCase().includes(q) ||
+                t.injuries.some(i =>
+                  i.player.toLowerCase().includes(q) ||
+                  i.reason.toLowerCase().includes(q) ||
+                  i.status.toLowerCase().includes(q)
+                )
+              );
+              if (!hit) return false;
+            }
+            return true;
+          });
+
+        if (state.sort === 'move') {
+          matchups.sort((a, b) =>
+            Math.max(Math.abs(b.awayTeam.market.delta), Math.abs(b.homeTeam.market.delta)) -
+            Math.max(Math.abs(a.awayTeam.market.delta), Math.abs(a.homeTeam.market.delta))
+          );
+        } else if (state.sort === 'injuries') {
+          matchups.sort((a, b) =>
+            (b.awayTeam.injuries.length + b.homeTeam.injuries.length) -
+            (a.awayTeam.injuries.length + a.homeTeam.injuries.length)
+          );
+        } else if (state.sort === 'alpha') {
+          matchups.sort((a, b) => a.awayTeam.name.localeCompare(b.awayTeam.name));
+        } else {
+          matchups.sort((a, b) => a.order - b.order);
+        }
+
+        document.getElementById('resultsCount').textContent = `Showing ${matchups.length} matchup${matchups.length === 1 ? '' : 's'} today`;
+
+        if (matchups.length === 0) {
+          grid.innerHTML = '';
+          emptyState.classList.remove('hidden');
+          return;
+        }
+        emptyState.classList.add('hidden');
+
+        grid.innerHTML = matchups.map(g => `
+          <article class="overflow-hidden rounded-2xl border border-slate-800 bg-[#0D1421] shadow-sm transition hover:border-slate-700">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#0A101B] px-4 py-2 text-xs">
+              <span class="font-bold tracking-wide text-white">${g.awayTeam.id} <span class="text-slate-500">@</span> ${g.homeTeam.id}</span>
+              <span class="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-300">
+                ${g.time}
+              </span>
+            </div>
+            <div class="grid grid-cols-1 divide-y divide-slate-800 md:grid-cols-2 md:divide-x md:divide-y-0">
+              ${renderTeamHalf(g.awayTeam, 'Away')}
+              ${renderTeamHalf(g.homeTeam, 'Home')}
+            </div>
+          </article>
+        `).join('');
+        return;
+      }
+
+      // ALL TEAMS VIEW: Original single-team layout
+      const list = getFilteredTeams();
+
+      document.getElementById('resultsCount').textContent = `Showing ${list.length} team${list.length === 1 ? '' : 's'} (total)`;
+
+      if (list.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      grid.innerHTML = list.map(team => {
+        const m = team.market;
+        const noPrice = 100 - m.yes;
+        const isPos = m.delta >= 0;
+        const deltaSign = isPos ? '+' : '';
+        const flashClass = m.lastTick === 'up' ? 'flash-up' : (m.lastTick === 'down' ? 'flash-down' : '');
+        const gameInfo = gameInfoByTeam[team.id];
+        const matchupBadge = gameInfo
+          ? `<span class="inline-flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-semibold text-cyan-300">
+               ${gameInfo.label} • ${gameInfo.time}
+             </span>`
+          : `<span class="inline-flex items-center rounded-md border border-slate-700 bg-slate-800/70 px-2 py-0.5 text-[10px] font-medium text-slate-400">
+               Off Day
+             </span>`;
+
+        const injuriesHtml = team.injuries.length === 0
+          ? `<div class="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-3 text-xs font-medium text-emerald-400">
+               <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+               </svg>
+               No players listed on current report.
+             </div>`
+          : `<div class="divide-y divide-slate-800/70">
+               ${team.injuries.map(inj => `
+                 <div class="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                   <div class="min-w-0">
+                     <span class="text-sm font-semibold text-slate-100">${inj.player}</span>
+                     <span class="ml-2 text-xs text-slate-400">${inj.reason}</span>
+                   </div>
+                   <span class="inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getStatusBadgeClasses(inj.cat)}">
+                     ${inj.status}
+                   </span>
+                 </div>
+               `).join('')}
+             </div>`;
+
+        return `
+          <article class="overflow-hidden rounded-2xl border border-slate-800 bg-[#0D1421] shadow-sm transition hover:border-slate-700">
+            <div class="grid grid-cols-1 lg:grid-cols-12">
+              <!-- LEFT: Team & Injury Report -->
+              <div class="border-b border-slate-800 p-4 sm:p-5 lg:col-span-7 lg:border-b-0 lg:border-r">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-3">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold text-white shadow-inner" style="background-color: ${team.color}">
+                      ${team.id}
+                    </div>
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-base font-bold text-white">${team.name}</h3>
+                        ${matchupBadge}
+                      </div>
+                      <div class="flex items-center gap-2 text-xs text-slate-400">
+                        <span>${team.conf} Conference</span>
+                        <span>•</span>
+                        <span>${team.injuries.length} Listed</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                ${injuriesHtml}
+              </div>
+
+              <!-- RIGHT: Paired Kalshi Market -->
+              <div class="flex flex-col justify-between bg-[#0A101B] p-4 sm:p-5 lg:col-span-5">
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="inline-flex items-center gap-1 rounded bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-400">
+                        KALSHI • ${m.ticker}
+                      </span>
+                      <h4 class="mt-1.5 text-sm font-semibold text-slate-100">${m.question}</h4>
+                    </div>
+                    <span class="shrink-0 rounded-md px-2 py-0.5 font-mono text-xs font-bold ${isPos ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">
+                      ${deltaSign}${m.delta.toFixed(1)}¢
+                    </span>
+                  </div>
+
+                  <!-- Compact YES / NO Contract Price Pills -->
+                  <div class="mt-3 flex flex-wrap items-center gap-2">
+                    <div class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 transition ${flashClass}">
+                      <span class="text-[10px] font-semibold uppercase tracking-wide text-emerald-400">YES</span>
+                      <span class="font-mono text-xs font-bold text-emerald-300">${m.yes}¢</span>
+                    </div>
+                    <div class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1 transition">
+                      <span class="text-[10px] font-semibold uppercase tracking-wide text-rose-400">NO</span>
+                      <span class="font-mono text-xs font-bold text-rose-300">${noPrice}¢</span>
+                    </div>
+                  </div>
+
+                  <!-- Implied Probability Bar -->
+                  <div class="mt-3">
+                    <div class="mb-1 flex justify-between text-[11px] font-medium text-slate-400">
+                      <span>Implied Prob: <strong class="font-mono text-slate-200">${m.yes}%</strong></span>
+                      <span>Vol: <strong class="font-mono text-slate-200">${formatVol(m.volume)}</strong></span>
+                    </div>
+                    <div class="h-2 w-full overflow-hidden rounded-full bg-rose-500/30">
+                      <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500" style="width: ${m.yes}%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sparkline Footer -->
+                <div class="mt-3 flex items-end justify-between border-t border-slate-800/80 pt-3">
+                  <div class="text-[11px] text-slate-500">
+                    Recent price trend
+                    <div class="font-mono text-[10px] text-slate-400">24h Range: ${Math.min(...m.history)}¢–${Math.max(...m.history)}¢</div>
+                  </div>
+                  ${buildSparklineSVG(m.history, isPos)}
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // Live market simulation tick
+    function simulateMarketTick() {
+      // Reset previous tick highlights
+      nbaTeamsData.forEach(t => { t.market.lastTick = null; });
+
+      // Pick 4 to 6 random teams to tick
+      const count = 4 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < count; i++) {
+        const idx = Math.floor(Math.random() * nbaTeamsData.length);
+        const m = nbaTeamsData[idx].market;
+        const step = (Math.random() > 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3));
+        const nextVal = Math.max(5, Math.min(95, m.yes + step));
+        const actualDiff = nextVal - m.yes;
+
+        if (actualDiff !== 0) {
+          m.yes = nextVal;
+          m.delta = Number((m.delta + actualDiff * 0.5).toFixed(1));
+          m.volume += Math.floor(Math.random() * 4500) + 500;
+          m.history.shift();
+          m.history.push(m.yes);
+          m.lastTick = actualDiff > 0 ? 'up' : 'down';
+        }
+      }
+
+      updateTimestamp();
+      updateKPIs();
+      renderDashboard();
+    }
+
+    function startSimulation() {
+      if (state.simTimer) clearInterval(state.simTimer);
+      state.simTimer = setInterval(simulateMarketTick, 3500);
+    }
+
+    function stopSimulation() {
+      if (state.simTimer) {
+        clearInterval(state.simTimer);
+        state.simTimer = null;
+      }
+    }
+
+    // Event Listeners
+    const viewTodayBtn = document.getElementById('viewTodayBtn');
+    const viewAllBtn = document.getElementById('viewAllBtn');
+    const confTabsWrap = document.getElementById('confTabsWrap');
+
+    function setActiveView(view) {
+      state.view = view;
+      if (view === 'today') {
+        viewTodayBtn.className = 'view-tab inline-flex items-center gap-2 rounded-xl border border-cyan-500/50 bg-cyan-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm shadow-cyan-500/20 transition';
+        viewAllBtn.className = 'view-tab inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0D1421] px-4 py-2.5 text-xs font-bold text-slate-300 transition hover:border-slate-700 hover:text-white';
+        confTabsWrap.classList.add('hidden');
+      } else {
+        viewAllBtn.className = 'view-tab inline-flex items-center gap-2 rounded-xl border border-cyan-500/50 bg-cyan-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm shadow-cyan-500/20 transition';
+        viewTodayBtn.className = 'view-tab inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0D1421] px-4 py-2.5 text-xs font-bold text-slate-300 transition hover:border-slate-700 hover:text-white';
+        confTabsWrap.classList.remove('hidden');
+      }
+      renderDashboard();
+    }
+
+    viewTodayBtn.addEventListener('click', () => setActiveView('today'));
+    viewAllBtn.addEventListener('click', () => setActiveView('all'));
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      state.search = e.target.value;
+      renderDashboard();
+    });
+
+    document.querySelectorAll('.conf-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.conf = btn.dataset.conf;
+        document.querySelectorAll('.conf-tab').forEach(b => {
+          b.className = b === btn
+            ? 'conf-tab rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition'
+            : 'conf-tab rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 transition hover:text-white';
+        });
+        renderDashboard();
+      });
+    });
+
+    document.querySelectorAll('.status-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.status = btn.dataset.status;
+        document.querySelectorAll('.status-pill').forEach(b => {
+          b.className = b === btn
+            ? 'status-pill rounded-full border border-cyan-500/50 bg-cyan-500/15 px-3 py-1 text-xs font-semibold text-cyan-300 transition'
+            : 'status-pill rounded-full border border-slate-700 bg-slate-800/60 px-3 py-1 text-xs font-semibold text-slate-400 transition hover:border-slate-500 hover:text-white';
+        });
+        renderDashboard();
+      });
+    });
+
+    document.getElementById('sortSelect').addEventListener('change', e => {
+      state.sort = e.target.value;
+      renderDashboard();
+    });
+
+    document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+      state.search = '';
+      state.conf = 'All';
+      state.status = 'All';
+      document.getElementById('searchInput').value = '';
+      document.querySelector('.conf-tab[data-conf="All"]').click();
+      document.querySelector('.status-pill[data-status="All"]').click();
+    });
+
+    document.getElementById('toggleSimBtn').addEventListener('click', () => {
+      state.simActive = !state.simActive;
+      const btn = document.getElementById('toggleSimBtn');
+      const dot = document.getElementById('simDot');
+      const txt = document.getElementById('simText');
+
+      if (state.simActive) {
+        btn.className = 'inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 active:scale-[0.98]';
+        dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+        txt.textContent = 'Live Simulation: ON';
+        startSimulation();
+      } else {
+        btn.className = 'inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-700 active:scale-[0.98]';
+        dot.className = 'h-2 w-2 rounded-full bg-slate-500';
+        txt.textContent = 'Live Simulation: OFF';
+        stopSimulation();
+      }
+    });
+
+    document.getElementById('manualRefreshBtn').addEventListener('click', simulateMarketTick);
+
+    // API Modal Controls
+    const apiModal = document.getElementById('apiModal');
+    const openModal = () => { apiModal.classList.remove('hidden'); apiModal.classList.add('flex'); };
+    const closeModal = () => { apiModal.classList.add('hidden'); apiModal.classList.remove('flex'); };
+
+    document.getElementById('openApiModalBtn').addEventListener('click', openModal);
+    document.getElementById('closeApiModalBtn').addEventListener('click', closeModal);
+    document.getElementById('doneApiModalBtn').addEventListener('click', closeModal);
+    apiModal.addEventListener('click', e => { if (e.target === apiModal) closeModal(); });
+
+    document.getElementById('copySnippetBtn').addEventListener('click', () => {
+      const code = document.getElementById('apiSnippet').textContent;
+      const textarea = document.createElement('textarea');
+      textarea.value = code;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+
+      const btn = document.getElementById('copySnippetBtn');
+      const prev = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = prev; }, 1600);
+    });
+
+    // Initial render
+    updateTimestamp();
+    updateKPIs();
+    renderDashboard();
+    startSimulation();
+  </script>
+</body>
+</html>
